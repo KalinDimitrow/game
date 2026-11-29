@@ -1,0 +1,7 @@
+(
+    character_animations: {
+        Idle: "models/characters/basic_character/Idle.glb",
+        Walking: "models/characters/basic_character/Walking.glb",
+        Jumping: "models/characters/basic_character/Unarmed_Jump.glb",
+    },
+)

@@ -53,7 +53,7 @@ impl Default for ThirdPersonCamera {
     }
 }
 
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Reflect)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Reflect, serde::Deserialize)]
 #[reflect(Component, Default, Debug, PartialEq, Hash)]
 pub enum CharacterAnimationState {
     #[default]

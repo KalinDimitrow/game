@@ -1,11 +1,15 @@
 
 use std::collections::HashMap;
-use bevy::asset::RecursiveDependencyLoadState;
+use std::marker::PhantomData;
+use bevy::asset::io::Reader;
+use bevy::asset::{AssetLoader, LoadContext, RecursiveDependencyLoadState};
 use bevy::ecs::schedule::ScheduleConfigs;
 use bevy::ecs::system::ScheduleSystem;
 use crate::prelude::*;
 use bevy::prelude::*;
 use bevy::tasks::futures_lite::StreamExt;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use strum::{EnumIter, IntoEnumIterator, FromRepr};
 
 #[derive(States, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -110,24 +114,81 @@ impl AssetTracker {
     }
 }
 
-fn initiate_phase1(mut tracker: ResMut<AssetTracker>, asset_server: Res<AssetServer>) {
+/// Loads a RON file into `T` as-is; any paths it contains stay plain strings
+/// for the reading phase to load itself.
+#[derive(TypePath)]
+pub struct RonLoader<T>(PhantomData<fn() -> T>);
+
+impl<T> Default for RonLoader<T> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<T: Asset + DeserializeOwned> AssetLoader for RonLoader<T> {
+    type Asset = T;
+    type Settings = ();
+    type Error = BevyError;
+
+    async fn load(
+        &self,
+        reader: &mut dyn Reader,
+        _settings: &(),
+        _load_context: &mut LoadContext<'_>,
+    ) -> Result<T, BevyError> {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).await?;
+        Ok(ron::de::from_bytes(&bytes)?)
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["ron"]
+    }
+}
+
+#[derive(Asset, TypePath, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Phase2Assets {
+    pub character_animations: HashMap<CharacterAnimationState, String>,
+}
+
+#[derive(Resource)]
+struct Phase2AssetsHandle(Handle<Phase2Assets>);
+
+fn initiate_phase1(
+    mut tracker: ResMut<AssetTracker>,
+    asset_server: Res<AssetServer>,
+    mut commands: Commands,
+) {
     tracker.track(asset_server.load::<ButtonConfig>(BUTTON_CONFIG_ASSET_PATH));
+
+    let phase2: Handle<Phase2Assets> = asset_server.load(PHASE2_ASSETS_PATH);
+    tracker.track(phase2.clone());
+    commands.insert_resource(Phase2AssetsHandle(phase2));
 }
 
 fn initiate_phase2(
     mut tracker: ResMut<AssetTracker>,
     asset_server: Res<AssetServer>,
     mut commands: Commands,
-) {
-    let animations: HashMap<_, _> = CHARACTER_ANIMATIONS
+    phase2: Res<Phase2AssetsHandle>,
+    phase2_assets: Res<Assets<Phase2Assets>>,
+) -> Result<(), BevyError> {
+    let list = phase2_assets
+        .get(&phase2.0)
+        .ok_or_else(|| format!("{PHASE2_ASSETS_PATH} is not loaded on entering Phase2"))?;
+
+    let animations: HashMap<_, _> = list
+        .character_animations
         .iter()
-        .map(|&(state, path)| {
-            let handle: Handle<Gltf> = asset_server.load(path);
+        .map(|(&state, path)| {
+            let handle: Handle<Gltf> = asset_server.load(path.clone());
             tracker.track(handle.clone());
             (state, handle)
         })
         .collect();
     commands.insert_resource(CharacterGltfHandles { animations });
+    Ok(())
 }
 
 fn initiate_phase3(
@@ -172,7 +233,9 @@ pub struct AssetLoaderPlugin;
 
 impl AssetLoaderPlugin {
     fn init_resources(&self, app: &mut App) {
-        app.init_resource::<CharacterGltfHandles>();
+        app.init_resource::<CharacterGltfHandles>()
+            .init_asset::<Phase2Assets>()
+            .register_asset_loader(RonLoader::<Phase2Assets>::default());
     }
 
     fn configure_sets(&self, app: &mut App) {}
@@ -387,6 +450,13 @@ mod tests {
             ]
         );
         assert_eq!(app.world().resource::<AssetHolder>().handles.len(), 2);
+    }
+
+    #[test]
+    fn shipped_phase2_assets_parse() {
+        let contents = std::fs::read_to_string(Path::new(ASSET_ROOT_PATH).join(PHASE2_ASSETS_PATH)).unwrap();
+        let list: Phase2Assets = ron::de::from_str(&contents).unwrap();
+        assert!(!list.character_animations.is_empty());
     }
 
     #[test]
