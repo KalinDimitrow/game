@@ -249,9 +249,9 @@ pub fn add_loading_phases<P: LoadingPhase>(app: &mut App) {
     app.init_resource::<AssetTracker>()
         .init_resource::<AssetHolder>()
         .add_sub_state::<P>();
+    app.add_systems(Update, poll_phase::<P>.run_if(state_exists::<P>));
     for phase in P::iter() {
         app.add_systems(OnEnter(phase), (log_phase_started::<P>, phase.initiate()).chain());
-        app.add_systems(Update, poll_phase::<P>.run_if(in_state(phase)));
         app.add_systems(OnExit(phase), clean_phase);
     }
 }
