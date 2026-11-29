@@ -124,8 +124,17 @@ the macro would mostly hide the enum.
   `AssetEvent::Modified` of the RON files would re-run the relevant step.
 - **Format of the phase RON files**: current `phase2.ron` is a prototype
   (`character_animations: { State: "path" }`); location and shape to be decided.
-- **`GameState::Playing` entered twice**: `finish_character_initialization`
-  sets `Playing` while already in `Playing`. `GameState::Initialize` is unused.
-- **`spawn_test_world`** runs in `Startup`, outside the loading phases.
+- **World loading system**: the world is spawned on `OnEnter(Playing)`, after
+  the loading phases, but its assets (`test_world.scn.ron`, `character.glb`,
+  `ground_tile.glb`) are not loaded in advance — the character mesh appears
+  once `character.glb` finishes loading. A dedicated world system (rules,
+  characters, spawning from a world description) should load them beforehand.
+- **Character animation setup polls**: `finish_character_initialization` checks
+  every frame in `Playing` for a spawned scene without a graph. It should
+  attach the graph at construction (`WorldInstanceReady` observer) instead.
+  `GameState::Initialize` is unused.
+- **Animation `.glb` files are not animation-only**: each contains the full
+  mesh, skin and 4 textures (~62 MB each, ~250 MB for 3 clips). Fix in
+  `tools/convert_fbx_to_glb.sh` (export animations only).
 - **Leftovers in `asset_loading/mod.rs`**: unused `AppState`, unused imports,
   empty `configure_sets`, copied variant comments on `AssetLoadingStates`.

@@ -81,7 +81,6 @@ fn finish_character_initialization(
     animations: Option<Res<CharacterAnimations>>,
     spawned: Query<(), With<CharacterSceneSpawned>>,
     mut players: Query<(Entity, &mut AnimationPlayer), Without<AnimationGraphHandle>>,
-    mut next_state: ResMut<NextState<GameState>>,
 ) -> Result<(), BevyError> {
     let Some(animations) = animations else {
         return Ok(());
@@ -95,7 +94,6 @@ fn finish_character_initialization(
         .get(&CharacterAnimationState::default())
         .ok_or("no animation node for the default `CharacterAnimationState`")?;
 
-    let mut attached = false;
     for (entity, mut player) in &mut players {
         let mut transitions = AnimationTransitions::new();
         transitions
@@ -106,11 +104,6 @@ fn finish_character_initialization(
             .entity(entity)
             .insert(AnimationGraphHandle(animations.graph_handle.clone()))
             .insert(transitions);
-        attached = true;
-    }
-
-    if attached {
-        next_state.set(GameState::Playing);
     }
 
     Ok(())
