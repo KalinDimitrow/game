@@ -206,9 +206,7 @@ fn initiate_phase3(
             format!("character glTF for {state:?} is not in `Assets<Gltf>` on entering Initialize")
         })?;
 
-        // Each animation-only file has exactly one clip, named after its own
-        // source file by the conversion script - take whichever one it is
-        // rather than hardcoding an exact internal name.
+        // tools/convert_fbx_dir.py guarantees exactly one clip per file.
         let clip = gltf
             .named_animations
             .values()

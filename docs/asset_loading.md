@@ -133,8 +133,5 @@ the macro would mostly hide the enum.
   every frame in `Playing` for a spawned scene without a graph. It should
   attach the graph at construction (`WorldInstanceReady` observer) instead.
   `GameState::Initialize` is unused.
-- **Animation `.glb` files are not animation-only**: each contains the full
-  mesh, skin and 4 textures (~62 MB each, ~250 MB for 3 clips). Fix in
-  `tools/convert_fbx_to_glb.sh` (export animations only).
 - **Leftovers in `asset_loading/mod.rs`**: unused `AppState`, unused imports,
   empty `configure_sets`, copied variant comments on `AssetLoadingStates`.
